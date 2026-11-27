@@ -16,7 +16,7 @@
 
   // active link
   const links = [...menu.querySelectorAll('a')];
-  const map = { top:'#top', work:'#work', about:'#about', pricing:'#pricing', quote:'#quote' };
+  const map = { top:'#top', services:'#services', process:'#process', work:'#work', about:'#about', pricing:'#pricing', quote:'#quote' };
   const secs = Object.keys(map).map(id => id === 'top' ? document.querySelector('.hero') : document.getElementById(id));
   const spy = () => {
     let cur = '#top';
@@ -87,8 +87,10 @@
   }));
 
   /* ---------- Submit ---------- */
-  const QUOTE_TO = 'javier@northwest-pixel.com';
-  const QUOTE_CC = 'javier@northwest-pixel.com';
+  const QUOTE_TO = 'javier@northwest-pixel.com,sales@northwest-pixel.com';
+  const QUOTE_LABEL = 'javier@northwest-pixel.com and sales@northwest-pixel.com';
+  // One Web3Forms key per inbox: javier@ (active), sales@ (add key when available)
+  const W3F_KEYS = ['e6da9c3d-6bb9-48d7-86f1-700448a229dc'];
   const msg = document.getElementById('formMsg');
   const submitBtn = form.querySelector('button[type=submit]');
   const fv = n => (form.elements.namedItem(n) || {value:''}).value;
@@ -110,8 +112,7 @@
     const feats = [...form.querySelectorAll('input[name=feat]:checked')].map(chipText);
     const help = chipText(form.querySelector('input[name=help]:checked'));
     const payload = {
-      access_key: 'e6da9c3d-6bb9-48d7-86f1-700448a229dc',
-      subject: `New quote request: ${biz} ($${est})`,
+      subject: `New consultation request: ${biz}`,
       from_name: 'Northwest Pixel Website',
       replyto: fv('email').trim(),
       'Name': fv('name').trim(),
@@ -129,25 +130,28 @@
     submitBtn.disabled = true; submitBtn.textContent = 'Sending...';
     msg.className = 'form-msg'; msg.textContent = '';
     try {
-      const res = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.success !== true) { console.warn('Quote form:', res.status, data); throw new Error(data.message || 'Send failed'); }
+      const results = await Promise.allSettled(W3F_KEYS.map(async key => {
+        const res = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ access_key: key, ...payload })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success !== true) { console.warn('Quote form:', res.status, data); throw new Error(data.message || 'Send failed'); }
+      }));
+      if (!results.some(r => r.status === 'fulfilled')) throw new Error('Send failed');
       msg.className = 'form-msg ok';
-      msg.textContent = `Thanks! We got your request for ${biz} (estimate $${est}). We'll be in touch soon.`;
+      msg.textContent = `Thanks! We got your request for ${biz}. We'll be in touch soon to set up your free consultation.`;
       submitBtn.textContent = 'Request sent';
     } catch (err) {
       msg.className = 'form-msg err';
       msg.innerHTML = '';
       const body = Object.entries(payload).filter(([k]) => !['access_key','subject','from_name','replyto','botcheck'].includes(k)).map(([k, v]) => `${k}: ${v}`).join('\n');
-      const href = `mailto:${QUOTE_CC}?subject=${encodeURIComponent(payload.subject)}&body=${encodeURIComponent(body)}`;
+      const href = `mailto:${QUOTE_TO}?subject=${encodeURIComponent(payload.subject)}&body=${encodeURIComponent(body)}`;
       msg.append('Our form is having trouble right now. ');
       const a = document.createElement('a'); a.href = href; a.textContent = 'Click here to email your request';
-      msg.append(a, ` to ${QUOTE_CC}. Your details are already filled in.`);
-      submitBtn.disabled = false; submitBtn.textContent = 'Send my quote request';
+      msg.append(a, ` to ${QUOTE_LABEL}. Your details are already filled in.`);
+      submitBtn.disabled = false; submitBtn.textContent = 'Request my free consultation';
     }
   });
 })();
