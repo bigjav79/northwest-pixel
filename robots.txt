@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://northwest-pixel.com/sitemap.xml
